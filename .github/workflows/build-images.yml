@@ -58,6 +58,7 @@ jobs:
           git -C "$workdir" fetch --quiet --depth 1 origin "$(grep -oE '[0-9a-f]{40}' nod.commit | head -n1)"
           git -C "$workdir" checkout --quiet FETCH_HEAD
           cd "$workdir/deployment/self-host"
+          : >.env
           NOD_IMAGE_TAG=20261127-4178ac0 \
           NOD_APP_VERSION="$(grep -oE '[0-9a-f]{40}' "$GITHUB_WORKSPACE/nod.commit" | head -n1)" \
           NOD_POSTGRES_PASSWORD=x NOD_AUTH_TOKEN=x NOD_VAULT_KEY=x \
