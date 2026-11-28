@@ -1,0 +1,22 @@
+# Upstream keeps its `build:` sections; `--no-build` plus pull_policy: always
+# means compose only ever pulls the prebuilt images.
+
+services:
+  server:
+    image: ${NOD_IMAGE_REPOSITORY:-ghcr.io/pijusn}/nod-server:${NOD_IMAGE_TAG:?set NOD_IMAGE_TAG, for example 20261127-4178ac0}
+    pull_policy: always
+    environment:
+      # Upstream bundle.mjs sets this to the source revision; check.mjs verifies it.
+      NOD_APP_VERSION: ${NOD_APP_VERSION:?set NOD_APP_VERSION to the nod commit, for example 4178ac0f7e712dd3c1e392e0161aec81af8beb64}
+
+  browser:
+    image: ${NOD_IMAGE_REPOSITORY:-ghcr.io/pijusn}/nod-browser:${NOD_IMAGE_TAG:?set NOD_IMAGE_TAG, for example 20261127-4178ac0}
+    pull_policy: always
+
+  workspace:
+    image: ${NOD_IMAGE_REPOSITORY:-ghcr.io/pijusn}/nod-workspace:${NOD_IMAGE_TAG:?set NOD_IMAGE_TAG, for example 20261127-4178ac0}
+    pull_policy: always
+
+  workspace-network:
+    image: ${NOD_IMAGE_REPOSITORY:-ghcr.io/pijusn}/nod-workspace:${NOD_IMAGE_TAG:?set NOD_IMAGE_TAG, for example 20261127-4178ac0}
+    pull_policy: always
