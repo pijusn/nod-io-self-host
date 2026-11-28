@@ -23,19 +23,54 @@ on:
         description: "Cache buster for the nod-browser/nod-workspace apt layers. Empty = the tag"
         required: false
         type: string
+  pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
-  group: build-images
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  check:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the build script
+        run: |
+          bash -n scripts/build-images.sh
+          shellcheck -x scripts/build-images.sh
+
+      - name: Dry run against the pinned commit
+        run: ./scripts/build-images.sh --dry-run --push
+
+      - name: Validate the compose overlay
+        run: |
+          workdir="$(mktemp -d)"
+          git -C "$workdir" init --quiet
+          git -C "$workdir" remote add origin https://github.com/n8n-io/nod.git
+          git -C "$workdir" fetch --quiet --depth 1 origin "$(grep -oE '[0-9a-f]{40}' nod.commit | head -n1)"
+          git -C "$workdir" checkout --quiet FETCH_HEAD
+          cd "$workdir/deployment/self-host"
+          NOD_IMAGE_TAG=20261127-4178ac0 \
+          NOD_APP_VERSION="$(grep -oE '[0-9a-f]{40}' "$GITHUB_WORKSPACE/nod.commit" | head -n1)" \
+          NOD_POSTGRES_PASSWORD=x NOD_AUTH_TOKEN=x NOD_VAULT_KEY=x \
+            docker compose -f compose.yaml -f "$GITHUB_WORKSPACE/deploy/compose.ghcr.yaml" config >/dev/null
+          echo "compose overlay resolves"
+
   build:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
 
