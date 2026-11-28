@@ -73,8 +73,7 @@ jobs:
             -e 's/^NOD_IMAGE_TAG=.*/NOD_IMAGE_TAG=20261127-4178ac0/' \
             -e 's/^NOD_AUTH_TOKEN=.*/NOD_AUTH_TOKEN=x/' \
             -e 's/^NOD_VAULT_KEY=.*/NOD_VAULT_KEY=x/' \
-            -e 's/^NOD_POSTGRES_PASSWORD=.*/NOD_POSTGRES_PASSWORD=x/' \
-            -e 's/^NB_SETUP_KEY=.*/NB_SETUP_KEY=x/' .env
+            -e 's/^NOD_POSTGRES_PASSWORD=.*/NOD_POSTGRES_PASSWORD=x/' .env
           docker compose config >/dev/null
           echo "micro-1 stack resolves"
 

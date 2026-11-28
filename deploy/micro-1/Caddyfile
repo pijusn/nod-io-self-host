@@ -1,4 +1,0 @@
-{$NOD_PUBLIC_URL} {
-	tls internal
-	reverse_proxy server:{$PORT}
-}
