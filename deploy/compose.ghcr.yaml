@@ -1,18 +1,5 @@
-# Runs n8n-io/nod's self-host stack from the images built by this repository
-# instead of building them locally. Merge it over nod's own compose file:
-#
-#   cd nod/deployment/self-host
-#   sh setup.sh                       # writes .env + secrets
-#   echo "NOD_IMAGE_TAG=20261127-4178ac0" >> .env
-#   echo "NOD_APP_VERSION=4178ac0f7e712dd3c1e392e0161aec81af8beb64" >> .env
-#   docker compose -f compose.yaml \
-#     -f /path/to/nod-io-self-host/deploy/compose.ghcr.yaml up -d --wait --no-build
-#
-# scripts/build-images.sh --push also writes dist/compose-<tag>.yaml, which is
-# this same override with the tag and revision filled in.
-#
-# The upstream services keep their `build:` sections, but `--no-build` (plus
-# pull_policy: always) means compose only ever pulls these prebuilt images.
+# Upstream keeps its `build:` sections; `--no-build` plus pull_policy: always
+# means compose only ever pulls the prebuilt images.
 
 services:
   server:

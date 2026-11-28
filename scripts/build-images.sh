@@ -1,28 +1,10 @@
 #!/usr/bin/env bash
-#
-# Build (and optionally push) the container images that n8n-io/nod needs for its
-# self-hosted deployment:
-#
-#   nod-server     deployment/self-host/Dockerfile
-#   nod-browser    Dockerfile.browser
-#   nod-workspace  Dockerfile.workspace
-#
-# The upstream repository is fetched shallowly at one pinned commit, so the same
-# inputs always produce the same tag:  <commit date, UTC YYYYMMDD>-<sha first 7>
-#
-# Usage:
-#   ./scripts/build-images.sh --dry-run          # print what would run
-#   ./scripts/build-images.sh                    # build into the local store
-#   ./scripts/build-images.sh --push             # build and push to GHCR
-#
-# See --help for every flag. Everything can also be set through the environment.
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
 DEFAULT_REPO_URL="https://github.com/n8n-io/nod.git"
 
-# "<service name>:<dockerfile path inside the nod checkout>"
 IMAGES=(
   "server:deployment/self-host/Dockerfile"
   "browser:Dockerfile.browser"
@@ -97,8 +79,6 @@ while (($#)); do
   esac
 done
 
-# --- resolve commit, owner, tag -------------------------------------------------
-
 if [[ -z $commit && -f "$REPO_ROOT/nod.commit" ]]; then
   commit="$(grep -oE '[0-9a-f]{40}' "$REPO_ROOT/nod.commit" | head -n1 || true)"
 fi
@@ -126,8 +106,6 @@ if [[ $push -eq 0 && $platforms == *,* ]]; then
   die "--platforms '$platforms' needs --push: a multi-platform build cannot be loaded into the local store"
 fi
 
-# --- preflight ------------------------------------------------------------------
-
 command -v git >/dev/null 2>&1 || die "git is required (needed for the shallow checkout)"
 
 if [[ $dry_run -eq 1 ]]; then
@@ -138,8 +116,6 @@ else
     die "the docker daemon is not reachable (is Docker running? is DOCKER_HOST set?)"
   docker buildx version >/dev/null 2>&1 || die "docker buildx is required (Docker 23 or newer)"
 fi
-
-# --- shallow checkout at the pinned commit --------------------------------------
 
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/nod-images.XXXXXXXX")"
 cleanup() {
@@ -169,8 +145,6 @@ for spec in "${IMAGES[@]}"; do
     die "nod@${commit:0:7} has no $dockerfile - this commit is not buildable as a self-host release"
 done
 
-# --- tag ------------------------------------------------------------------------
-
 if [[ $tag_date == build ]]; then
   stamp="$(date -u +%Y%m%d)"
 else
@@ -184,13 +158,10 @@ elif [[ ! $tag =~ ^[0-9]{8}-[0-9a-f]{7}$ ]]; then
   warn "tag '$tag' does not follow YYYYMMDD-<sha7>"
 fi
 
-# Cache-buster for the apt layers of nod-browser and nod-workspace. Same commit ->
-# same tag, so a deliberate refresh has to be asked for.
+# Same commit -> same tag, so refreshing cached base/apt layers must be explicit.
 refresh="${refresh:-$tag}"
 
 log "nod@${commit:0:7} (${stamp}) -> ${registry}/${owner}/nod-*:${tag} [${platforms}]"
-
-# --- registry -------------------------------------------------------------------
 
 if [[ $push -eq 1 && $dry_run -eq 0 ]]; then
   if [[ -n "${GHCR_TOKEN:-}" ]]; then
@@ -211,8 +182,6 @@ if [[ $dry_run -eq 0 ]]; then
   docker buildx inspect --bootstrap "$builder" >/dev/null
 fi
 
-# --- build ----------------------------------------------------------------------
-
 results=()
 for spec in "${IMAGES[@]}"; do
   service="${spec%%:*}"
@@ -230,12 +199,12 @@ for spec in "${IMAGES[@]}"; do
     --label "org.opencontainers.image.version=$tag"
     --label "org.opencontainers.image.licenses=Apache-2.0"
   )
-  # Also give local builds the name nod's own compose.yaml looks for, so
-  # NOD_IMAGE_TAG=$tag works against the stock upstream stack without an overlay.
+  # Local builds also get the name nod's own compose.yaml expects, so
+  # NOD_IMAGE_TAG=$tag works against the stock stack without an overlay.
   if [[ $push -eq 0 ]]; then
     args+=(--tag "nod-$service:$tag")
   fi
-  # browser and workspace cache their apt installs; this arg busts that cache.
+  # browser and workspace cache their apt installs, so refresh has to bust it.
   if [[ $service == browser || $service == workspace ]]; then
     args+=(--build-arg "NOD_RUNTIME_REFRESH=$refresh")
   fi
@@ -249,7 +218,7 @@ for spec in "${IMAGES[@]}"; do
     printf 'docker buildx build'
     printf ' \\\n  %q' "${args[@]}"
     printf ' \\\n  %q\n\n' "$workdir"
-    results+=("$service	$ref	not built (dry run)")
+    results+=("$service"$'\t'"$ref"$'\t'"not built (dry run)")
     continue
   fi
 
@@ -266,10 +235,8 @@ for spec in "${IMAGES[@]}"; do
       warn "could not read back the digest of $ref"
     fi
   fi
-  results+=("$service	$ref	$digest")
+  results+=("$service"$'\t'"$ref"$'\t'"$digest")
 done
-
-# --- report ---------------------------------------------------------------------
 
 printf '%-14s %-46s %s\n' IMAGE REFERENCE DIGEST
 while IFS=$'\t' read -r service ref digest; do
@@ -291,10 +258,8 @@ if [[ $dry_run -eq 0 && $push -eq 1 ]]; then
 # Pull the nod self-host images built from nod@$commit instead of building them.
 #
 #   cd <nod checkout>/deployment/self-host
-#   sh setup.sh                      # once, to create .env and secrets
+#   sh setup.sh
 #   docker compose -f compose.yaml -f $pin_file up -d --wait --no-build
-#
-# Same shape as deploy/compose.ghcr.yaml, but with the tag and revision baked in.
 
 services:
   server:

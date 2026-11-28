@@ -1,13 +1,7 @@
 name: Build self-host images
 
-# Builds nod-server, nod-browser and nod-workspace from the commit pinned in
-# nod.commit and pushes them to GHCR as
-#   ghcr.io/<owner>/nod-{server,browser,workspace}:<YYYYMMDD>-<sha7>
-#
-# Deliberately no schedule: the tag is derived from the commit, so a recurring
-# rebuild would silently replace an existing tag under the same name. To pick up
-# base-image or apt updates for an unchanged commit, dispatch this workflow with
-# a new `refresh` value instead.
+# No schedule: the tag derives from the commit, so a recurring rebuild would
+# silently replace an already published tag.
 
 on:
   workflow_dispatch:
@@ -45,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The workspace image is large; ubuntu runners have ~14 GB free by default.
+      # Runners have ~14 GB free; the workspace image does not fit.
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost
